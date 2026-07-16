@@ -1,0 +1,32 @@
+artifacts = ["/app/report.json"]
+
+[task]
+name = "dynamo/log-report"
+description = "Parse an Apache-style access log into a small JSON summary report."
+
+[metadata]
+category = "data_processing_and_etl"
+subcategory = "text_processing"
+task_objective = ["transform", "generate"]
+artifact_type = ["text_or_log_file", "generated_output_artifact"]
+expert_time_estimate_hours = 0.3
+model_tested = "GPT-5.4"
+agent_tested = "Terminus-2"
+difficulty_explanation = "The agent must parse a small Apache-style access log and compute three exact aggregate statistics from it: a total request count, a count of distinct client IPs, and the single most-requested path. This requires correctly extracting the HTTP method and path out of the quoted request field (not just splitting on whitespace) and aggregating counts precisely rather than approximating or eyeballing the log. The reasoning load is intentionally light -- this task exists to exercise correct end-to-end Harbor task authoring (paths, artifacts, and a verifier that checks real values) rather than to stump a model."
+solution_explanation = "solution/solve.py streams /app/access.log line by line: it increments a total-request counter per non-empty line, adds the first whitespace-separated token (the client IP) to a set to get unique_ips, and uses a regex anchored on the quoted HTTP method to pull out the requested path, tallying counts per path in a Counter. The path with the highest count becomes top_path. All three values are computed from the log's actual contents -- nothing is hardcoded -- and are written as a JSON object to /app/report.json."
+verification_explanation = "tests/test_outputs.py never hardcodes the expected total_requests/unique_ips/top_path as constants. Instead it independently re-parses the read-only reference copy of the log baked into the image at /opt/verifier/access.log using the same line-counting/regex logic, and asserts the agent's /app/report.json matches that freshly computed result exactly, plus asserts the JSON object has exactly the three required keys (no missing or extra fields) and that /app/access.log was left unmodified. This rejects a report that merely exists, one with plausible-looking but wrong numbers, and one produced by tampering with the input log instead of parsing it."
+
+[verifier]
+timeout_sec = 120.0
+
+[agent]
+timeout_sec = 120.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+allow_internet = true
+mcp_servers = []
